@@ -1,0 +1,143 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: /users/{userId}
+    // Fields:
+    //   - uid: string (required)
+    //   - email: string (required, email format)
+    //   - displayName: string (optional)
+    //   - photoURL: string (optional, URL format)
+    //   - lastLogin: timestamp (optional)
+    //
+    // Collection: /users/{userId}/appliances/{applianceId}
+    // Fields:
+    //   - id: string (required)
+    //   - status: string (required, enum: ["On", "Off", "Standby"])
+    //   - lastUpdated: timestamp (required)
+    //
+    // Collection: /users/{userId}/energyLogs/{logId}
+    // Fields:
+    //   - timestamp: timestamp (required)
+    //   - totalWatts: number (required, positive)
+    //   - applianceBreakdown: map (optional)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "sricharanlrg@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidUrl(url) {
+      return url is string &&
+        (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUserProfile(data) {
+      return hasOnlyAllowedFields(['uid', 'email', 'displayName', 'photoURL', 'lastLogin', 'role']) &&
+             data.uid is string && data.uid.size() > 0 &&
+             data.email is string && isValidEmail(data.email) &&
+             (!('displayName' in data) || (data.displayName is string && data.displayName.size() < 100)) &&
+             (!('photoURL' in data) || (isValidUrl(data.photoURL))) &&
+             (!('role' in data) || (data.role is string));
+    }
+
+    function isValidApplianceState(data) {
+      return hasOnlyAllowedFields(['id', 'status', 'lastUpdated']) &&
+             data.id is string && data.id.size() > 0 &&
+             data.status in ['ON', 'OFF', 'Standby'] &&
+             (data.lastUpdated is timestamp || data.lastUpdated is string);
+    }
+
+    function isValidEnergyLog(data) {
+      return hasOnlyAllowedFields(['timestamp', 'totalWatts', 'applianceBreakdown']) &&
+             (data.timestamp is timestamp || data.timestamp is string) &&
+             data.totalWatts is number && data.totalWatts >= 0;
+    }
+
+    function isValidLearnedRule(data) {
+      return hasOnlyAllowedFields(['contextKey', 'applianceId', 'state', 'count']) &&
+             data.contextKey is string &&
+             data.applianceId is string &&
+             data.state in ['ON', 'OFF'] &&
+             data.count is number;
+    }
+
+    function isValidVoiceFeedback(data) {
+      return hasOnlyAllowedFields(['timestamp', 'transcript', 'correction', 'isPositive']) &&
+             data.timestamp is string &&
+             data.isPositive is bool &&
+             isValidOptionalString('transcript', 0, 500) &&
+             isValidOptionalString('correction', 0, 500);
+    }
+
+    // ===============================================================
+    // Match Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId) && isValidUserProfile(request.resource.data) && (!('role' in request.resource.data) || request.resource.data.role == 'user');
+      allow update: if isOwner(userId) && isValidUserProfile(request.resource.data) && (request.resource.data.role == resource.data.role || isAdmin());
+
+      match /appliances/{applianceId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create, update: if isOwner(userId) && isValidApplianceState(request.resource.data);
+        allow delete: if isOwner(userId) || isAdmin();
+      }
+
+      match /energyLogs/{logId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create: if isOwner(userId) && isValidEnergyLog(request.resource.data);
+        allow delete: if isOwner(userId) || isAdmin();
+      }
+
+      match /learnedRules/{ruleId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create, update: if isOwner(userId) && isValidLearnedRule(request.resource.data);
+        allow delete: if isOwner(userId) || isAdmin();
+      }
+
+      match /voiceFeedback/{feedbackId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create: if isOwner(userId) && isValidVoiceFeedback(request.resource.data);
+      }
+    }
+
+    // Default Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

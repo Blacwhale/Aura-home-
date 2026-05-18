@@ -1,0 +1,85 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Stores user authentication and profile information.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "The unique identifier for the user." },
+        "email": { "type": "string", "format": "email", "description": "The user's email address." },
+        "displayName": { "type": "string", "description": "The user's display name." },
+        "photoURL": { "type": "string", "format": "uri", "description": "The user's profile picture URL." },
+        "lastLogin": { "type": "string", "format": "date-time", "description": "The timestamp of the user's last login." }
+      },
+      "required": ["uid", "email"]
+    },
+    "ApplianceState": {
+      "title": "Appliance State",
+      "description": "Represents the current state of a smart home appliance.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "The unique ID of the appliance." },
+        "status": { "type": "string", "enum": ["On", "Off", "Standby"], "description": "The current operational status." },
+        "lastUpdated": { "type": "string", "format": "date-time", "description": "When the state was last changed." }
+      },
+      "required": ["id", "status", "lastUpdated"]
+    },
+    "EnergyLog": {
+      "title": "Energy Log",
+      "description": "A record of energy consumption at a specific point in time.",
+      "type": "object",
+      "properties": {
+        "timestamp": { "type": "string", "format": "date-time", "description": "The time of the log." },
+        "totalWatts": { "type": "number", "description": "Total power consumption in watts." },
+        "activeAppliances": { "type": "array", "items": { "type": "string" }, "description": "List of active appliance names." }
+      },
+      "required": ["timestamp", "totalWatts"]
+    },
+    "LearnedRule": {
+      "title": "Learned Rule",
+      "description": "A rule learned from user overrides in specific contexts.",
+      "type": "object",
+      "properties": {
+        "contextKey": { "type": "string", "description": "The key representing the context (Time_Occupancy_Mood)." },
+        "applianceId": { "type": "string", "description": "The ID of the appliance." },
+        "state": { "type": "string", "enum": ["ON", "OFF"], "description": "The learned state." },
+        "count": { "type": "number", "description": "Number of times this override was registered." }
+      },
+      "required": ["contextKey", "applianceId", "state", "count"]
+    },
+    "VoiceFeedback": {
+      "title": "Voice Feedback",
+      "description": "User feedback on voice command accuracy.",
+      "type": "object",
+      "properties": {
+        "timestamp": { "type": "string", "format": "date-time" },
+        "transcript": { "type": "string", "description": "The command that was misunderstood." },
+        "correction": { "type": "string", "description": "The user's correction." },
+        "isPositive": { "type": "boolean", "description": "Whether the feedback is positive or negative." }
+      },
+      "required": ["timestamp", "isPositive"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "The user's profile document."
+    },
+    "/users/{userId}/appliances/{applianceId}": {
+      "schema": "ApplianceState",
+      "description": "The current state of a specific appliance for the user."
+    },
+    "/users/{userId}/energyLogs/{logId}": {
+      "schema": "EnergyLog",
+      "description": "Historical energy consumption logs for the user."
+    },
+    "/users/{userId}/learnedRules/{ruleId}": {
+      "schema": "LearnedRule",
+      "description": "Rules learned from user behavior."
+    },
+    "/users/{userId}/voiceFeedback/{feedbackId}": {
+      "schema": "VoiceFeedback",
+      "description": "Feedback provided by the user on voice commands."
+    }
+  }
+}

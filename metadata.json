@@ -1,0 +1,5 @@
+{
+  "name": "Aura Home Intelligence",
+  "description": "A context-aware smart home simulation with adaptive learning and AI-driven energy analysis.",
+  "requestFramePermissions": ["microphone"]
+}
